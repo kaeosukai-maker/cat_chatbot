@@ -1,0 +1,264 @@
+{
+  "name": "Appointment Manager Flow",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// This workflow handles appointment creation\n// Input: userId, replyToken, messageText, userState, stateData\nconst input = $input.first().json;\nconst { userId, replyToken, messageText, userState, stateData } = input;\n\nlet responseText = '';\nlet newState = 'idle';\nlet newStateData = {};\nlet shouldSaveAppointment = false;\nlet needCatList = false;\n\nswitch (userState) {\n  case 'idle':\n    // Starting appointment flow - need to fetch cat list first\n    needCatList = true;\n    newState = 'appointment_select_cat';\n    newStateData = {};\n    break;\n\n  case 'appointment_select_cat':\n    // User selected a cat by number\n    const catIndex = parseInt(messageText) - 1;\n    const cats = stateData.cats || [];\n    \n    if (isNaN(catIndex) || catIndex < 0 || catIndex >= cats.length) {\n      responseText = `❌ กรุณาเลือกหมายเลขแมว (1-${cats.length}):`;\n      newState = 'appointment_select_cat';\n      newStateData = stateData;\n    } else {\n      const selectedCat = cats[catIndex];\n      responseText = `✅ เลือกแมว: ${selectedCat.name}\\n\\nกรุณาพิมพ์รายละเอียดนัดหมาย:\\n(เช่น ฉีดวัคซีนพิษสุนัขบ้า, ตรวจสุขภาพประจำปี)`;\n      newState = 'appointment_title';\n      newStateData = { cat_id: selectedCat.id, cat_name: selectedCat.name };\n    }\n    break;\n\n  case 'appointment_title':\n    responseText = `✅ นัดหมาย: ${messageText}\\n🐱 แมว: ${stateData.cat_name}\\n\\nกรุณาพิมพ์วันและเวลานัด:\\n(รูปแบบ: DD/MM/YYYY HH:MM)\\nเช่น 25/03/2026 10:00`;\n    newState = 'appointment_date';\n    newStateData = { ...stateData, title: messageText };\n    break;\n\n  case 'appointment_date':\n    // Parse date DD/MM/YYYY HH:MM\n    let appointmentDate = null;\n    const dateMatch = messageText.match(/(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})\\s+(\\d{1,2}):(\\d{2})/);\n    \n    if (dateMatch) {\n      const day = parseInt(dateMatch[1]);\n      const month = parseInt(dateMatch[2]) - 1;\n      let year = parseInt(dateMatch[3]);\n      const hour = parseInt(dateMatch[4]);\n      const minute = parseInt(dateMatch[5]);\n      \n      // Convert Buddhist year to CE if needed\n      if (year > 2500) year -= 543;\n      \n      appointmentDate = new Date(year, month, day, hour, minute);\n    }\n    \n    if (!appointmentDate || isNaN(appointmentDate.getTime())) {\n      responseText = '❌ รูปแบบวันที่ไม่ถูกต้อง\\nกรุณาพิมพ์ใหม่ในรูปแบบ: DD/MM/YYYY HH:MM\\nเช่น 25/03/2026 10:00';\n      newState = 'appointment_date';\n      newStateData = stateData;\n    } else {\n      responseText = `✅ นัดหมาย: ${stateData.title}\\n🐱 แมว: ${stateData.cat_name}\\n📆 วันที่: ${appointmentDate.toLocaleString('th-TH')}\\n\\nต้องการแจ้งเตือนล่วงหน้ากี่ชั่วโมง?\\n(พิมพ์ตัวเลข เช่น 24 = แจ้งเตือนล่วงหน้า 1 วัน)`;\n      newState = 'appointment_remind';\n      newStateData = { ...stateData, appointment_date: appointmentDate.toISOString() };\n    }\n    break;\n\n  case 'appointment_remind':\n    const hours = parseInt(messageText);\n    if (isNaN(hours) || hours < 0) {\n      responseText = '❌ กรุณาพิมพ์ตัวเลขชั่วโมง (เช่น 24):';\n      newState = 'appointment_remind';\n      newStateData = stateData;\n    } else {\n      shouldSaveAppointment = true;\n      newState = 'idle';\n      newStateData = {};\n      \n      const aptDate = new Date(stateData.appointment_date).toLocaleString('th-TH');\n      responseText = `🎉 บันทึกนัดหมายสำเร็จ!\\n\\n📋 ${stateData.title}\\n🐱 แมว: ${stateData.cat_name}\\n📆 วันที่: ${aptDate}\\n🔔 แจ้งเตือนล่วงหน้า: ${hours} ชม.\\n\\nระบบจะแจ้งเตือนคุณก่อนถึงเวลานัด!\\nพิมพ์ \\\"ดูนัด\\\" เพื่อดูนัดหมายทั้งหมด`;\n    }\n    break;\n\n  default:\n    responseText = '❌ เกิดข้อผิดพลาด กรุณาพิมพ์ \"เมนู\" เพื่อเริ่มใหม่';\n    newState = 'idle';\n    newStateData = {};\n}\n\nreturn [{\n  json: {\n    userId,\n    replyToken,\n    responseText,\n    newState,\n    newStateData,\n    shouldSaveAppointment,\n    needCatList,\n    appointmentData: shouldSaveAppointment ? {\n      cat_id: stateData.cat_id,\n      line_user_id: userId,\n      title: stateData.title,\n      appointment_date: stateData.appointment_date,\n      remind_before_hours: parseInt(messageText) || 24,\n      notified: false\n    } : null\n  }\n}];"
+      },
+      "id": "appointment-logic",
+      "name": "Appointment Logic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.needCatList }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "check-need-cats",
+      "name": "Need Cat List?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [750, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/cats",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "select",
+              "value": "id,name"
+            },
+            {
+              "name": "line_user_id",
+              "value": "=eq.{{ $('Appointment Logic').first().json.userId }}"
+            },
+            {
+              "name": "order",
+              "value": "created_at.asc"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fetch-cats-apt",
+      "name": "Fetch User Cats",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 200]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cats = $input.first().json;\nconst userId = $('Appointment Logic').first().json.userId;\nconst replyToken = $('Appointment Logic').first().json.replyToken;\n\nif (!Array.isArray(cats) || cats.length === 0) {\n  return [{\n    json: {\n      userId,\n      replyToken,\n      responseText: '😿 คุณยังไม่มีแมวที่ลงทะเบียน\\nกรุณาพิมพ์ \"ลงทะเบียนแมว\" ก่อนตั้งนัดหมาย',\n      newState: 'idle',\n      newStateData: {},\n      shouldSaveAppointment: false,\n      needCatList: false\n    }\n  }];\n}\n\nlet text = '💉 ตั้งนัดหมายใหม่\\n\\nเลือกแมวที่ต้องการ (พิมพ์หมายเลข):\\n\\n';\ncats.forEach((cat, i) => {\n  text += `${i + 1}. ${cat.name}\\n`;\n});\n\nreturn [{\n  json: {\n    userId,\n    replyToken,\n    responseText: text,\n    newState: 'appointment_select_cat',\n    newStateData: { cats },\n    shouldSaveAppointment: false,\n    needCatList: false\n  }\n}];"
+      },
+      "id": "build-cat-selection",
+      "name": "Build Cat Selection",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1250, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/user_states",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"line_user_id\": \"{{ $json.userId }}\",\n  \"current_state\": \"{{ $json.newState }}\",\n  \"state_data\": {{ JSON.stringify($json.newStateData) }},\n  \"updated_at\": \"{{ new Date().toISOString() }}\"\n}",
+        "options": {}
+      },
+      "id": "update-state-apt",
+      "name": "Update User State",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1500, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Appointment Logic').first().json.shouldSaveAppointment || $json.shouldSaveAppointment }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "check-save-apt",
+      "name": "Should Save?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1750, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/appointments",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=representation"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Appointment Logic').first().json.appointmentData) }}",
+        "options": {}
+      },
+      "id": "save-appointment",
+      "name": "Save Appointment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2000, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.LINE_CHANNEL_ACCESS_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"replyToken\": \"{{ $('Appointment Logic').first().json.replyToken }}\",\n  \"messages\": [\n    {\n      \"type\": \"text\",\n      \"text\": {{ JSON.stringify($('Appointment Logic').first().json.responseText || $json.responseText) }}\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "reply-apt",
+      "name": "Reply to User",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2250, 300]
+    }
+  ],
+  "connections": {
+    "Appointment Logic": {
+      "main": [
+        [{ "node": "Need Cat List?", "type": "main", "index": 0 }]
+      ]
+    },
+    "Need Cat List?": {
+      "main": [
+        [{ "node": "Fetch User Cats", "type": "main", "index": 0 }],
+        [{ "node": "Update User State", "type": "main", "index": 0 }]
+      ]
+    },
+    "Fetch User Cats": {
+      "main": [
+        [{ "node": "Build Cat Selection", "type": "main", "index": 0 }]
+      ]
+    },
+    "Build Cat Selection": {
+      "main": [
+        [{ "node": "Update User State", "type": "main", "index": 0 }]
+      ]
+    },
+    "Update User State": {
+      "main": [
+        [{ "node": "Should Save?", "type": "main", "index": 0 }]
+      ]
+    },
+    "Should Save?": {
+      "main": [
+        [{ "node": "Save Appointment", "type": "main", "index": 0 }],
+        [{ "node": "Reply to User", "type": "main", "index": 0 }]
+      ]
+    },
+    "Save Appointment": {
+      "main": [
+        [{ "node": "Reply to User", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-02-17T00:00:00.000Z",
+  "versionId": "1"
+}

@@ -1,0 +1,108 @@
+{
+  "name": "AI Vet Chat",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// This workflow handles AI veterinary consultation\n// Input: userId, replyToken, messageText\nconst input = $input.first().json;\nconst { userId, replyToken, messageText } = input;\n\n// Prepare the prompt for OpenAI\nconst systemPrompt = `คุณเป็นสัตวแพทย์ผู้เชี่ยวชาญด้านแมวที่ให้คำปรึกษาเบื้องต้นผ่าน LINE Chatbot\n\nกฎสำคัญ:\n1. ตอบเป็นภาษาไทยเสมอ\n2. ให้คำแนะนำเบื้องต้นเกี่ยวกับอาการของแมวเท่านั้น\n3. แนะนำโรคที่อาจเป็นไปได้จากอาการที่บอก\n4. แนะนำการดูแลเบื้องต้นที่บ้าน\n5. เตือนเสมอว่าควรพาไปพบสัตวแพทย์เพื่อการวินิจฉัยที่แม่นยำ\n6. ห้ามสั่งยาหรือแนะนำยาเฉพาะทาง\n7. ถ้าอาการรุนแรงหรือเร่งด่วน ให้แนะนำพาไปโรงพยาบาลสัตว์ทันที\n8. ตอบกระชับ ไม่เกิน 500 ตัวอักษร เพราะเป็นข้อความ LINE\n9. ใช้อิโมจิให้เหมาะสมเพื่อความเป็นมิตร`;\n\nconst userMessage = messageText.replace(/^(ถามหมอ|อาการ)\\s*/i, '').trim() || messageText;\n\nreturn [{\n  json: {\n    userId,\n    replyToken,\n    systemPrompt,\n    userMessage\n  }\n}];"
+      },
+      "id": "prepare-ai-prompt",
+      "name": "Prepare AI Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.OPENAI_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"gpt-4o-mini\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": {{ JSON.stringify($json.systemPrompt) }}\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify($json.userMessage) }}\n    }\n  ],\n  \"max_tokens\": 800,\n  \"temperature\": 0.7\n}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "call-openai",
+      "name": "Call OpenAI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [750, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst replyToken = $('Prepare AI Prompt').first().json.replyToken;\n\nlet aiResponse = '';\n\ntry {\n  if (response.choices && response.choices.length > 0) {\n    aiResponse = response.choices[0].message.content;\n  } else if (response.error) {\n    aiResponse = '❌ ขออภัย ระบบ AI ไม่สามารถตอบได้ในขณะนี้\\nกรุณาลองใหม่อีกครั้ง';\n  } else {\n    aiResponse = '❌ ไม่สามารถประมวลผลคำตอบได้\\nกรุณาลองใหม่อีกครั้ง';\n  }\n} catch (e) {\n  aiResponse = '❌ เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง';\n}\n\n// Add disclaimer footer\naiResponse += '\\n\\n⚠️ คำแนะนำนี้เป็นเพียงข้อมูลเบื้องต้น ควรพาน้องแมวไปพบสัตวแพทย์เพื่อการวินิจฉัยที่แม่นยำ';\n\nreturn [{ json: { replyToken, aiResponse } }];"
+      },
+      "id": "parse-ai-response",
+      "name": "Parse AI Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1000, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.LINE_CHANNEL_ACCESS_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"replyToken\": \"{{ $json.replyToken }}\",\n  \"messages\": [\n    {\n      \"type\": \"text\",\n      \"text\": {{ JSON.stringify($json.aiResponse) }}\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "reply-ai",
+      "name": "Reply AI Response",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1250, 300]
+    }
+  ],
+  "connections": {
+    "Prepare AI Prompt": {
+      "main": [
+        [{ "node": "Call OpenAI", "type": "main", "index": 0 }]
+      ]
+    },
+    "Call OpenAI": {
+      "main": [
+        [{ "node": "Parse AI Response", "type": "main", "index": 0 }]
+      ]
+    },
+    "Parse AI Response": {
+      "main": [
+        [{ "node": "Reply AI Response", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-02-17T00:00:00.000Z",
+  "versionId": "1"
+}

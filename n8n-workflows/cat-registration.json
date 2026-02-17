@@ -1,0 +1,186 @@
+{
+  "name": "Cat Registration Flow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "line",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "webhook-reg",
+      "name": "LINE Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// This workflow is called from the main webhook handler\n// Input: userId, replyToken, messageText, userState, stateData\nconst input = $input.first().json;\nconst { userId, replyToken, messageText, userState, stateData } = input;\n\nlet responseText = '';\nlet newState = 'idle';\nlet newStateData = {};\nlet shouldSaveCat = false;\n\nswitch (userState) {\n  case 'idle':\n    // Starting registration - ask for cat name\n    responseText = '🐱 ลงทะเบียนแมวตัวใหม่\\n\\nกรุณาพิมพ์ชื่อแมวของคุณ:';\n    newState = 'register_name';\n    newStateData = {};\n    break;\n\n  case 'register_name':\n    // Got name, ask for breed\n    responseText = `✅ ชื่อ: ${messageText}\\n\\nกรุณาพิมพ์พันธุ์แมว:\\n(เช่น เปอร์เซีย, สก็อตติชโฟลด์, ไทย, มิกซ์)`;\n    newState = 'register_breed';\n    newStateData = { name: messageText };\n    break;\n\n  case 'register_breed':\n    // Got breed, ask for birthday\n    responseText = `✅ ชื่อ: ${stateData.name}\\n✅ พันธุ์: ${messageText}\\n\\nกรุณาพิมพ์วันเกิดแมว (รูปแบบ: DD/MM/YYYY)\\nหรือพิมพ์ \\\"ไม่ทราบ\\\" ถ้าไม่รู้วันเกิด:`;\n    newState = 'register_birthday';\n    newStateData = { ...stateData, breed: messageText };\n    break;\n\n  case 'register_birthday':\n    // Got birthday, save cat\n    let birthday = null;\n    if (messageText !== 'ไม่ทราบ' && messageText !== 'ไม่รู้') {\n      // Parse DD/MM/YYYY\n      const parts = messageText.split('/');\n      if (parts.length === 3) {\n        const day = parseInt(parts[0]);\n        const month = parseInt(parts[1]) - 1;\n        let year = parseInt(parts[2]);\n        // Convert Buddhist year to CE if needed\n        if (year > 2500) year -= 543;\n        birthday = new Date(year, month, day).toISOString().split('T')[0];\n      }\n    }\n\n    newStateData = {\n      ...stateData,\n      birthday: birthday\n    };\n    shouldSaveCat = true;\n    newState = 'idle';\n\n    const bdayDisplay = birthday ? new Date(birthday).toLocaleDateString('th-TH') : 'ไม่ระบุ';\n    responseText = `🎉 ลงทะเบียนแมวสำเร็จ!\\n\\n🐱 ชื่อ: ${stateData.name}\\n🏷️ พันธุ์: ${stateData.breed}\\n🎂 วันเกิด: ${bdayDisplay}\\n\\nพิมพ์ \\\"แมวของฉัน\\\" เพื่อดูรายชื่อแมวทั้งหมด`;\n    break;\n\n  default:\n    responseText = '❌ เกิดข้อผิดพลาด กรุณาพิมพ์ \"เมนู\" เพื่อเริ่มใหม่';\n    newState = 'idle';\n    newStateData = {};\n}\n\nreturn [{\n  json: {\n    userId,\n    replyToken,\n    responseText,\n    newState,\n    newStateData,\n    shouldSaveCat,\n    catData: shouldSaveCat ? {\n      line_user_id: userId,\n      name: stateData.name || newStateData.name,\n      breed: stateData.breed || newStateData.breed,\n      birthday: newStateData.birthday\n    } : null\n  }\n}];"
+      },
+      "id": "registration-logic",
+      "name": "Registration Logic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/user_states",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"line_user_id\": \"{{ $json.userId }}\",\n  \"current_state\": \"{{ $json.newState }}\",\n  \"state_data\": {{ JSON.stringify($json.newStateData) }},\n  \"updated_at\": \"{{ new Date().toISOString() }}\"\n}",
+        "options": {}
+      },
+      "id": "update-state-reg",
+      "name": "Update User State",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [750, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Registration Logic').first().json.shouldSaveCat }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "check-save-cat",
+      "name": "Should Save Cat?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1000, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/cats",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=representation"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Registration Logic').first().json.catData) }}",
+        "options": {}
+      },
+      "id": "save-cat",
+      "name": "Save Cat to Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1250, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.LINE_CHANNEL_ACCESS_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"replyToken\": \"{{ $('Registration Logic').first().json.replyToken }}\",\n  \"messages\": [\n    {\n      \"type\": \"text\",\n      \"text\": {{ JSON.stringify($('Registration Logic').first().json.responseText) }}\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "reply-reg",
+      "name": "Reply to User",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1500, 300]
+    }
+  ],
+  "connections": {
+    "Registration Logic": {
+      "main": [
+        [{ "node": "Update User State", "type": "main", "index": 0 }]
+      ]
+    },
+    "Update User State": {
+      "main": [
+        [{ "node": "Should Save Cat?", "type": "main", "index": 0 }]
+      ]
+    },
+    "Should Save Cat?": {
+      "main": [
+        [{ "node": "Save Cat to Supabase", "type": "main", "index": 0 }],
+        [{ "node": "Reply to User", "type": "main", "index": 0 }]
+      ]
+    },
+    "Save Cat to Supabase": {
+      "main": [
+        [{ "node": "Reply to User", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-02-17T00:00:00.000Z",
+  "versionId": "1"
+}

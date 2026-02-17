@@ -1,0 +1,219 @@
+{
+  "name": "Appointment Reminder Cron",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "cron-trigger",
+      "name": "Every Hour",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Calculate the time window for reminders\n// We check appointments where:\n// appointment_date - remind_before_hours <= NOW\n// AND notified = false\n// AND appointment_date > NOW (not past yet)\nconst now = new Date();\nreturn [{ json: { now: now.toISOString() } }];"
+      },
+      "id": "prepare-query",
+      "name": "Prepare Query",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/appointments",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "select",
+              "value": "*,cats(name)"
+            },
+            {
+              "name": "notified",
+              "value": "eq.false"
+            },
+            {
+              "name": "appointment_date",
+              "value": "=gte.{{ $json.now }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fetch-pending",
+      "name": "Fetch Pending Appointments",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [690, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const appointments = $input.first().json;\nconst now = new Date();\nconst results = [];\n\nif (Array.isArray(appointments)) {\n  for (const apt of appointments) {\n    const aptDate = new Date(apt.appointment_date);\n    const remindMs = (apt.remind_before_hours || 24) * 60 * 60 * 1000;\n    const remindTime = new Date(aptDate.getTime() - remindMs);\n    \n    // Should notify if current time >= remind time\n    if (now >= remindTime) {\n      const catName = apt.cats ? apt.cats.name : 'ไม่ระบุ';\n      const dateStr = aptDate.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });\n      const hoursLeft = Math.round((aptDate.getTime() - now.getTime()) / (1000 * 60 * 60));\n      \n      results.push({\n        json: {\n          appointmentId: apt.id,\n          lineUserId: apt.line_user_id,\n          message: `🔔 แจ้งเตือนนัดหมาย!\\n\\n📋 ${apt.title}\\n🐱 แมว: ${catName}\\n📆 วันที่: ${dateStr}\\n⏰ อีกประมาณ ${hoursLeft} ชั่วโมง\\n\\nอย่าลืมพาน้องไปตามนัดนะคะ! 🐾`\n        }\n      });\n    }\n  }\n}\n\nif (results.length === 0) {\n  return [{ json: { skip: true } }];\n}\n\nreturn results;"
+      },
+      "id": "filter-due",
+      "name": "Filter Due Reminders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [910, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "combinator": "or",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.skip }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "check-skip-reminder",
+      "name": "Any Reminders?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1130, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/push",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.LINE_CHANNEL_ACCESS_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"to\": \"{{ $json.lineUserId }}\",\n  \"messages\": [\n    {\n      \"type\": \"text\",\n      \"text\": {{ JSON.stringify($json.message) }}\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "push-reminder",
+      "name": "Send LINE Push",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1400, 200]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/appointments",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "id",
+              "value": "=eq.{{ $('Filter Due Reminders').item.json.appointmentId }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"notified\": true\n}",
+        "options": {}
+      },
+      "id": "mark-notified",
+      "name": "Mark as Notified",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1650, 200]
+    }
+  ],
+  "connections": {
+    "Every Hour": {
+      "main": [
+        [{ "node": "Prepare Query", "type": "main", "index": 0 }]
+      ]
+    },
+    "Prepare Query": {
+      "main": [
+        [{ "node": "Fetch Pending Appointments", "type": "main", "index": 0 }]
+      ]
+    },
+    "Fetch Pending Appointments": {
+      "main": [
+        [{ "node": "Filter Due Reminders", "type": "main", "index": 0 }]
+      ]
+    },
+    "Filter Due Reminders": {
+      "main": [
+        [{ "node": "Any Reminders?", "type": "main", "index": 0 }]
+      ]
+    },
+    "Any Reminders?": {
+      "main": [
+        [],
+        [{ "node": "Send LINE Push", "type": "main", "index": 0 }]
+      ]
+    },
+    "Send LINE Push": {
+      "main": [
+        [{ "node": "Mark as Notified", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2026-02-17T00:00:00.000Z",
+  "versionId": "1"
+}
