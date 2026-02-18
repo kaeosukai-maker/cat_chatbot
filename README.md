@@ -1,6 +1,6 @@
 # 🐱 Cat Chatbot — LINE Chatbot ดูแลแมว
 
-LINE Chatbot สำหรับดูแลแมว ใช้ **n8n** (self-hosted) + **Supabase** + **OpenAI**
+LINE Chatbot สำหรับดูแลแมว ใช้ **n8n** (self-hosted) + **PostgreSQL** (Dokploy) + **OpenAI**
 
 ## ฟีเจอร์
 
@@ -13,7 +13,7 @@ LINE Chatbot สำหรับดูแลแมว ใช้ **n8n** (self-hos
 | ส่วน | เทคโนโลยี |
 |---|---|
 | Workflow Engine | n8n (Docker) |
-| Database | Supabase (PostgreSQL) |
+| Database | PostgreSQL (Dokploy) |
 | Messaging | LINE Messaging API |
 | AI | OpenAI API (gpt-4o-mini) |
 | Hosting | VPS + Dokploy (reverse proxy + SSL) |
@@ -24,7 +24,7 @@ LINE Chatbot สำหรับดูแลแมว ใช้ **n8n** (self-hos
 cat_chatbot/
 ├── docker-compose.yml          # n8n Docker config (สำหรับ Dokploy)
 ├── supabase/
-│   └── schema.sql              # SQL สร้างตาราง
+│   └── schema.sql              # SQL สร้างตาราง (PostgreSQL)
 ├── n8n-workflows/
 │   ├── line-webhook-handler.json   # Webhook หลัก + routing
 │   ├── cat-registration.json       # ลงทะเบียนแมว
@@ -48,14 +48,21 @@ cat_chatbot/
    - **Channel Access Token** (ใน Messaging API tab → Issue)
 4. ปิด Auto-reply messages (ใน LINE Official Account Manager)
 
-### 2. สร้าง Supabase Project
+### 2. สร้าง PostgreSQL Database ใน Dokploy
 
-1. ไปที่ [Supabase](https://supabase.com/) → สร้าง project ใหม่
-2. จดบันทึก:
-   - **Project URL** (เช่น `https://xxxxx.supabase.co`)
-   - **anon key**
-   - **service_role key** (ใน Settings → API)
-3. ไปที่ **SQL Editor** → รัน SQL จากไฟล์ `supabase/schema.sql`
+1. เข้า Dokploy Dashboard → ไปที่ Project `cat-chatbot-n8n`
+2. กด **Add Database** → เลือก **PostgreSQL**
+3. ตั้งค่า:
+   - **Name**: `cat-chatbot-db`
+   - **Database Name**: `cat_chatbot`
+   - **Database User**: `postgres`
+   - **Database Password**: ตั้งรหัสผ่าน
+4. กด **Create**
+5. เข้า database ผ่าน terminal:
+   ```bash
+   docker exec -it <postgres-container-name> psql -U postgres -d cat_chatbot
+   ```
+6. Copy เนื้อหาจากไฟล์ `supabase/schema.sql` ไป paste รันใน psql
 
 ### 3. สร้าง OpenAI API Key
 
@@ -88,8 +95,11 @@ N8N_BASIC_AUTH_PASSWORD=ตั้ง_password_ที่แข็งแรง
 N8N_ENCRYPTION_KEY=ตั้ง_random_key_ยาวๆ
 LINE_CHANNEL_SECRET=ค่าจาก_LINE_Developers
 LINE_CHANNEL_ACCESS_TOKEN=ค่าจาก_LINE_Developers
-SUPABASE_URL=https://xxxxx.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=ค่าจาก_Supabase
+DB_POSTGRESDB_HOST=ชื่อ_container_ของ_PostgreSQL
+DB_POSTGRESDB_PORT=5432
+DB_POSTGRESDB_DATABASE=cat_chatbot
+DB_POSTGRESDB_USER=postgres
+DB_POSTGRESDB_PASSWORD=รหัสผ่าน_DB
 OPENAI_API_KEY=ค่าจาก_OpenAI
 ```
 
@@ -110,15 +120,15 @@ OPENAI_API_KEY=ค่าจาก_OpenAI
 
 ### 5. Import Workflows เข้า n8n
 
-1. เข้า n8n UI → **Settings** → **Environment Variables**
-2. เพิ่ม environment variables (ถ้ายังไม่ได้ตั้งผ่าน n8n UI):
-   - `LINE_CHANNEL_SECRET`
-   - `LINE_CHANNEL_ACCESS_TOKEN`
-   - `SUPABASE_URL`
-   - `SUPABASE_SERVICE_ROLE_KEY`
-   - `OPENAI_API_KEY`
+1. เข้า n8n UI → **Credentials** → สร้าง **Postgres** credential:
+   - **Host**: ชื่อ container ของ PostgreSQL (ดูจาก Dokploy)
+   - **Port**: `5432`
+   - **Database**: `cat_chatbot`
+   - **User**: `postgres`
+   - **Password**: รหัสผ่าน DB
+   - ตั้งชื่อ credential: `Dokploy PostgreSQL`
 
-3. Import workflows:
+2. Import workflows:
    - ไปที่ **Workflows** → **Import from File**
    - Import ทีละไฟล์จากโฟลเดอร์ `n8n-workflows/`:
      1. `line-webhook-handler.json` (import ก่อน — เป็นตัวหลัก)
@@ -126,6 +136,9 @@ OPENAI_API_KEY=ค่าจาก_OpenAI
      3. `appointment-manager.json`
      4. `reminder-cron.json`
      5. `ai-vet-chat.json`
+
+3. **แก้ Postgres credential** ในแต่ละ workflow:
+   - เปิดแต่ละ workflow → คลิกที่ Postgres node → เลือก credential `Dokploy PostgreSQL`
 
 4. **Activate** ทุก workflow
 
@@ -156,7 +169,7 @@ OPENAI_API_KEY=ค่าจาก_OpenAI
 - **Reminder Cron** ทำงานทุก 1 ชั่วโมง ตรวจสอบนัดหมายที่ใกล้ถึงเวลา
 - **AI** ใช้ `gpt-4o-mini` เพื่อประหยัดค่าใช้จ่าย — ตอบเฉพาะคำถามเกี่ยวกับแมว
 - วันเกิดแมวรองรับทั้งปี ค.ศ. และ พ.ศ. (ถ้า > 2500 จะแปลงเป็น ค.ศ. อัตโนมัติ)
-- ข้อมูลทั้งหมดเก็บใน Supabase cloud — ไม่สูญหายแม้ restart n8n
+- ข้อมูลทั้งหมดเก็บใน PostgreSQL บน VPS — ไม่สูญหายแม้ restart n8n
 
 ## Troubleshooting
 

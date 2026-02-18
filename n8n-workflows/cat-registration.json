@@ -18,7 +18,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// This workflow is called from the main webhook handler\n// Input: userId, replyToken, messageText, userState, stateData\nconst input = $input.first().json;\nconst { userId, replyToken, messageText, userState, stateData } = input;\n\nlet responseText = '';\nlet newState = 'idle';\nlet newStateData = {};\nlet shouldSaveCat = false;\n\nswitch (userState) {\n  case 'idle':\n    // Starting registration - ask for cat name\n    responseText = '🐱 ลงทะเบียนแมวตัวใหม่\\n\\nกรุณาพิมพ์ชื่อแมวของคุณ:';\n    newState = 'register_name';\n    newStateData = {};\n    break;\n\n  case 'register_name':\n    // Got name, ask for breed\n    responseText = `✅ ชื่อ: ${messageText}\\n\\nกรุณาพิมพ์พันธุ์แมว:\\n(เช่น เปอร์เซีย, สก็อตติชโฟลด์, ไทย, มิกซ์)`;\n    newState = 'register_breed';\n    newStateData = { name: messageText };\n    break;\n\n  case 'register_breed':\n    // Got breed, ask for birthday\n    responseText = `✅ ชื่อ: ${stateData.name}\\n✅ พันธุ์: ${messageText}\\n\\nกรุณาพิมพ์วันเกิดแมว (รูปแบบ: DD/MM/YYYY)\\nหรือพิมพ์ \\\"ไม่ทราบ\\\" ถ้าไม่รู้วันเกิด:`;\n    newState = 'register_birthday';\n    newStateData = { ...stateData, breed: messageText };\n    break;\n\n  case 'register_birthday':\n    // Got birthday, save cat\n    let birthday = null;\n    if (messageText !== 'ไม่ทราบ' && messageText !== 'ไม่รู้') {\n      // Parse DD/MM/YYYY\n      const parts = messageText.split('/');\n      if (parts.length === 3) {\n        const day = parseInt(parts[0]);\n        const month = parseInt(parts[1]) - 1;\n        let year = parseInt(parts[2]);\n        // Convert Buddhist year to CE if needed\n        if (year > 2500) year -= 543;\n        birthday = new Date(year, month, day).toISOString().split('T')[0];\n      }\n    }\n\n    newStateData = {\n      ...stateData,\n      birthday: birthday\n    };\n    shouldSaveCat = true;\n    newState = 'idle';\n\n    const bdayDisplay = birthday ? new Date(birthday).toLocaleDateString('th-TH') : 'ไม่ระบุ';\n    responseText = `🎉 ลงทะเบียนแมวสำเร็จ!\\n\\n🐱 ชื่อ: ${stateData.name}\\n🏷️ พันธุ์: ${stateData.breed}\\n🎂 วันเกิด: ${bdayDisplay}\\n\\nพิมพ์ \\\"แมวของฉัน\\\" เพื่อดูรายชื่อแมวทั้งหมด`;\n    break;\n\n  default:\n    responseText = '❌ เกิดข้อผิดพลาด กรุณาพิมพ์ \"เมนู\" เพื่อเริ่มใหม่';\n    newState = 'idle';\n    newStateData = {};\n}\n\nreturn [{\n  json: {\n    userId,\n    replyToken,\n    responseText,\n    newState,\n    newStateData,\n    shouldSaveCat,\n    catData: shouldSaveCat ? {\n      line_user_id: userId,\n      name: stateData.name || newStateData.name,\n      breed: stateData.breed || newStateData.breed,\n      birthday: newStateData.birthday\n    } : null\n  }\n}];"
+        "jsCode": "// This workflow is called from the main webhook handler\n// Input: userId, replyToken, messageText, userState, stateData\nconst input = $input.first().json;\nconst { userId, replyToken, messageText, userState, stateData } = input;\n\nlet responseText = '';\nlet newState = 'idle';\nlet newStateData = {};\nlet shouldSaveCat = false;\n\nswitch (userState) {\n  case 'idle':\n    responseText = '🐱 ลงทะเบียนแมวตัวใหม่\\n\\nกรุณาพิมพ์ชื่อแมวของคุณ:';\n    newState = 'register_name';\n    newStateData = {};\n    break;\n\n  case 'register_name':\n    responseText = `✅ ชื่อ: ${messageText}\\n\\nกรุณาพิมพ์พันธุ์แมว:\\n(เช่น เปอร์เซีย, สก็อตติชโฟลด์, ไทย, มิกซ์)`;\n    newState = 'register_breed';\n    newStateData = { name: messageText };\n    break;\n\n  case 'register_breed':\n    responseText = `✅ ชื่อ: ${stateData.name}\\n✅ พันธุ์: ${messageText}\\n\\nกรุณาพิมพ์วันเกิดแมว (รูปแบบ: DD/MM/YYYY)\\nหรือพิมพ์ \\\"ไม่ทราบ\\\" ถ้าไม่รู้วันเกิด:`;\n    newState = 'register_birthday';\n    newStateData = { ...stateData, breed: messageText };\n    break;\n\n  case 'register_birthday':\n    let birthday = null;\n    if (messageText !== 'ไม่ทราบ' && messageText !== 'ไม่รู้') {\n      const parts = messageText.split('/');\n      if (parts.length === 3) {\n        const day = parseInt(parts[0]);\n        const month = parseInt(parts[1]) - 1;\n        let year = parseInt(parts[2]);\n        if (year > 2500) year -= 543;\n        birthday = new Date(year, month, day).toISOString().split('T')[0];\n      }\n    }\n    \n    shouldSaveCat = true;\n    newState = 'idle';\n    newStateData = {};\n    responseText = `🎉 ลงทะเบียนสำเร็จ!\\n\\n🐱 ชื่อ: ${stateData.name}\\n🐾 พันธุ์: ${stateData.breed}\\n🎂 วันเกิด: ${birthday || 'ไม่ระบุ'}\\n\\nพิมพ์ \\\"แมวของฉัน\\\" เพื่อดูรายชื่อแมวทั้งหมด`;\n    break;\n}\n\nreturn [{\n  json: {\n    userId,\n    replyToken,\n    responseText,\n    newState,\n    newStateData,\n    shouldSaveCat,\n    catData: shouldSaveCat ? {\n      line_user_id: userId,\n      name: stateData.name,\n      breed: stateData.breed,\n      birthday: birthday || null\n    } : null\n  }\n}];"
       },
       "id": "registration-logic",
       "name": "Registration Logic",
@@ -28,39 +28,31 @@
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "={{ $env.SUPABASE_URL }}/rest/v1/user_states",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "apikey",
-              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
-            },
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
-            },
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            },
-            {
-              "name": "Prefer",
-              "value": "resolution=merge-duplicates"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"line_user_id\": \"{{ $json.userId }}\",\n  \"current_state\": \"{{ $json.newState }}\",\n  \"state_data\": {{ JSON.stringify($json.newStateData) }},\n  \"updated_at\": \"{{ new Date().toISOString() }}\"\n}",
+        "jsCode": "const data = $input.first().json;\nconst stateDataStr = JSON.stringify(data.newStateData).replace(/'/g, \"''\");\nreturn [{\n  json: {\n    ...data,\n    query: `INSERT INTO user_states (line_user_id, current_state, state_data, updated_at) VALUES ('${data.userId}', '${data.newState}', '${stateDataStr}', NOW()) ON CONFLICT (line_user_id) DO UPDATE SET current_state = '${data.newState}', state_data = '${stateDataStr}', updated_at = NOW()`\n  }\n}];"
+      },
+      "id": "build-state-query",
+      "name": "Build State Query",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [750, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.query }}",
         "options": {}
       },
       "id": "update-state-reg",
       "name": "Update User State",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [750, 300]
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [1000, 300],
+      "credentials": {
+        "postgres": {
+          "id": "POSTGRES_CREDENTIAL_ID",
+          "name": "Dokploy PostgreSQL"
+        }
+      }
     },
     {
       "parameters": {
@@ -85,43 +77,35 @@
       "name": "Should Save Cat?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [1000, 300]
+      "position": [1250, 300]
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "={{ $env.SUPABASE_URL }}/rest/v1/cats",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "apikey",
-              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
-            },
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
-            },
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            },
-            {
-              "name": "Prefer",
-              "value": "return=representation"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($('Registration Logic').first().json.catData) }}",
+        "jsCode": "const catData = $('Registration Logic').first().json.catData;\nconst name = catData.name.replace(/'/g, \"''\");\nconst breed = catData.breed.replace(/'/g, \"''\");\nconst bday = catData.birthday ? `'${catData.birthday}'` : 'NULL';\nreturn [{\n  json: {\n    query: `INSERT INTO cats (line_user_id, name, breed, birthday) VALUES ('${catData.line_user_id}', '${name}', '${breed}', ${bday}) RETURNING *`\n  }\n}];"
+      },
+      "id": "build-cat-query",
+      "name": "Build Cat Query",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1500, 200]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.query }}",
         "options": {}
       },
       "id": "save-cat",
-      "name": "Save Cat to Supabase",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [1250, 200]
+      "name": "Save Cat to DB",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [1750, 200],
+      "credentials": {
+        "postgres": {
+          "id": "POSTGRES_CREDENTIAL_ID",
+          "name": "Dokploy PostgreSQL"
+        }
+      }
     },
     {
       "parameters": {
@@ -132,7 +116,7 @@
           "parameters": [
             {
               "name": "Authorization",
-              "value": "=Bearer {{ $env.LINE_CHANNEL_ACCESS_TOKEN }}"
+              "value": "=Bearer {{ $credentials.httpHeaderAuth.value }}"
             },
             {
               "name": "Content-Type",
@@ -149,11 +133,22 @@
       "name": "Reply to User",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1500, 300]
+      "position": [2000, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "LINE_AUTH_CREDENTIAL_ID",
+          "name": "LINE API Auth"
+        }
+      }
     }
   ],
   "connections": {
     "Registration Logic": {
+      "main": [
+        [{ "node": "Build State Query", "type": "main", "index": 0 }]
+      ]
+    },
+    "Build State Query": {
       "main": [
         [{ "node": "Update User State", "type": "main", "index": 0 }]
       ]
@@ -165,11 +160,16 @@
     },
     "Should Save Cat?": {
       "main": [
-        [{ "node": "Save Cat to Supabase", "type": "main", "index": 0 }],
+        [{ "node": "Build Cat Query", "type": "main", "index": 0 }],
         [{ "node": "Reply to User", "type": "main", "index": 0 }]
       ]
     },
-    "Save Cat to Supabase": {
+    "Build Cat Query": {
+      "main": [
+        [{ "node": "Save Cat to DB", "type": "main", "index": 0 }]
+      ]
+    },
+    "Save Cat to DB": {
       "main": [
         [{ "node": "Reply to User", "type": "main", "index": 0 }]
       ]
@@ -181,6 +181,6 @@
   "staticData": null,
   "tags": [],
   "triggerCount": 0,
-  "updatedAt": "2026-02-17T00:00:00.000Z",
-  "versionId": "1"
+  "updatedAt": "2026-02-18T00:00:00.000Z",
+  "versionId": "2"
 }

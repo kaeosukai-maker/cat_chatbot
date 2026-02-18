@@ -20,65 +20,31 @@
     },
     {
       "parameters": {
-        "jsCode": "// Calculate the time window for reminders\n// We check appointments where:\n// appointment_date - remind_before_hours <= NOW\n// AND notified = false\n// AND appointment_date > NOW (not past yet)\nconst now = new Date();\nreturn [{ json: { now: now.toISOString() } }];"
-      },
-      "id": "prepare-query",
-      "name": "Prepare Query",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [470, 300]
-    },
-    {
-      "parameters": {
-        "method": "GET",
-        "url": "={{ $env.SUPABASE_URL }}/rest/v1/appointments",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            {
-              "name": "select",
-              "value": "*,cats(name)"
-            },
-            {
-              "name": "notified",
-              "value": "eq.false"
-            },
-            {
-              "name": "appointment_date",
-              "value": "=gte.{{ $json.now }}"
-            }
-          ]
-        },
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "apikey",
-              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
-            },
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
-            }
-          ]
-        },
+        "operation": "executeQuery",
+        "query": "SELECT a.*, c.name as cat_name FROM appointments a LEFT JOIN cats c ON a.cat_id = c.id WHERE a.notified = false AND a.appointment_date >= NOW()",
         "options": {}
       },
       "id": "fetch-pending",
       "name": "Fetch Pending Appointments",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [690, 300]
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [500, 300],
+      "credentials": {
+        "postgres": {
+          "id": "POSTGRES_CREDENTIAL_ID",
+          "name": "Dokploy PostgreSQL"
+        }
+      }
     },
     {
       "parameters": {
-        "jsCode": "const appointments = $input.first().json;\nconst now = new Date();\nconst results = [];\n\nif (Array.isArray(appointments)) {\n  for (const apt of appointments) {\n    const aptDate = new Date(apt.appointment_date);\n    const remindMs = (apt.remind_before_hours || 24) * 60 * 60 * 1000;\n    const remindTime = new Date(aptDate.getTime() - remindMs);\n    \n    // Should notify if current time >= remind time\n    if (now >= remindTime) {\n      const catName = apt.cats ? apt.cats.name : 'ไม่ระบุ';\n      const dateStr = aptDate.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });\n      const hoursLeft = Math.round((aptDate.getTime() - now.getTime()) / (1000 * 60 * 60));\n      \n      results.push({\n        json: {\n          appointmentId: apt.id,\n          lineUserId: apt.line_user_id,\n          message: `🔔 แจ้งเตือนนัดหมาย!\\n\\n📋 ${apt.title}\\n🐱 แมว: ${catName}\\n📆 วันที่: ${dateStr}\\n⏰ อีกประมาณ ${hoursLeft} ชั่วโมง\\n\\nอย่าลืมพาน้องไปตามนัดนะคะ! 🐾`\n        }\n      });\n    }\n  }\n}\n\nif (results.length === 0) {\n  return [{ json: { skip: true } }];\n}\n\nreturn results;"
+        "jsCode": "const appointments = $('Fetch Pending Appointments').all().map(item => item.json);\nconst now = new Date();\nconst results = [];\n\nfor (const apt of appointments) {\n  const aptDate = new Date(apt.appointment_date);\n  const remindMs = (apt.remind_before_hours || 24) * 60 * 60 * 1000;\n  const remindTime = new Date(aptDate.getTime() - remindMs);\n  \n  if (now >= remindTime) {\n    const catName = apt.cat_name || 'ไม่ระบุ';\n    const dateStr = aptDate.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });\n    const hoursLeft = Math.round((aptDate.getTime() - now.getTime()) / (1000 * 60 * 60));\n    \n    results.push({\n      json: {\n        appointmentId: apt.id,\n        lineUserId: apt.line_user_id,\n        message: `🔔 แจ้งเตือนนัดหมาย!\\n\\n📋 ${apt.title}\\n🐱 แมว: ${catName}\\n📆 วันที่: ${dateStr}\\n⏰ อีกประมาณ ${hoursLeft} ชั่วโมง\\n\\nอย่าลืมพาน้องไปตามนัดนะคะ! 🐾`\n      }\n    });\n  }\n}\n\nif (results.length === 0) {\n  return [{ json: { skip: true } }];\n}\n\nreturn results;"
       },
       "id": "filter-due",
       "name": "Filter Due Reminders",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [910, 300]
+      "position": [750, 300]
     },
     {
       "parameters": {
@@ -103,7 +69,7 @@
       "name": "Any Reminders?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [1130, 300]
+      "position": [1000, 300]
     },
     {
       "parameters": {
@@ -114,7 +80,7 @@
           "parameters": [
             {
               "name": "Authorization",
-              "value": "=Bearer {{ $env.LINE_CHANNEL_ACCESS_TOKEN }}"
+              "value": "=Bearer {{ $credentials.httpHeaderAuth.value }}"
             },
             {
               "name": "Content-Type",
@@ -131,57 +97,35 @@
       "name": "Send LINE Push",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1400, 200]
+      "position": [1300, 200],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "LINE_AUTH_CREDENTIAL_ID",
+          "name": "LINE API Auth"
+        }
+      }
     },
     {
       "parameters": {
-        "method": "PATCH",
-        "url": "={{ $env.SUPABASE_URL }}/rest/v1/appointments",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            {
-              "name": "id",
-              "value": "=eq.{{ $('Filter Due Reminders').item.json.appointmentId }}"
-            }
-          ]
-        },
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "apikey",
-              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
-            },
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
-            },
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "{\n  \"notified\": true\n}",
+        "operation": "executeQuery",
+        "query": "=UPDATE appointments SET notified = true WHERE id = '{{ $('Filter Due Reminders').item.json.appointmentId }}'",
         "options": {}
       },
       "id": "mark-notified",
       "name": "Mark as Notified",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [1650, 200]
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [1550, 200],
+      "credentials": {
+        "postgres": {
+          "id": "POSTGRES_CREDENTIAL_ID",
+          "name": "Dokploy PostgreSQL"
+        }
+      }
     }
   ],
   "connections": {
     "Every Hour": {
-      "main": [
-        [{ "node": "Prepare Query", "type": "main", "index": 0 }]
-      ]
-    },
-    "Prepare Query": {
       "main": [
         [{ "node": "Fetch Pending Appointments", "type": "main", "index": 0 }]
       ]
@@ -214,6 +158,6 @@
   "staticData": null,
   "tags": [],
   "triggerCount": 1,
-  "updatedAt": "2026-02-17T00:00:00.000Z",
-  "versionId": "1"
+  "updatedAt": "2026-02-18T00:00:00.000Z",
+  "versionId": "2"
 }

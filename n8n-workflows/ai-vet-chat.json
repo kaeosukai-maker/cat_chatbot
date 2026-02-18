@@ -20,7 +20,7 @@
           "parameters": [
             {
               "name": "Authorization",
-              "value": "=Bearer {{ $env.OPENAI_API_KEY }}"
+              "value": "=Bearer {{ $credentials.httpHeaderAuth.value }}"
             },
             {
               "name": "Content-Type",
@@ -39,7 +39,13 @@
       "name": "Call OpenAI",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [750, 300]
+      "position": [750, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "OPENAI_AUTH_CREDENTIAL_ID",
+          "name": "OpenAI API Auth"
+        }
+      }
     },
     {
       "parameters": {
@@ -60,7 +66,7 @@
           "parameters": [
             {
               "name": "Authorization",
-              "value": "=Bearer {{ $env.LINE_CHANNEL_ACCESS_TOKEN }}"
+              "value": "=Bearer {{ $credentials.httpHeaderAuth.value }}"
             },
             {
               "name": "Content-Type",
@@ -77,7 +83,13 @@
       "name": "Reply AI Response",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1250, 300]
+      "position": [1250, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "LINE_AUTH_CREDENTIAL_ID",
+          "name": "LINE API Auth"
+        }
+      }
     }
   ],
   "connections": {

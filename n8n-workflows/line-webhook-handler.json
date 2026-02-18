@@ -52,49 +52,25 @@
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "={{ $env.SUPABASE_URL }}/rest/v1/user_states",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            {
-              "name": "select",
-              "value": "*"
-            },
-            {
-              "name": "line_user_id",
-              "value": "=eq.{{ $json.userId }}"
-            }
-          ]
-        },
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "apikey",
-              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
-            },
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
-            },
-            {
-              "name": "Prefer",
-              "value": "return=representation"
-            }
-          ]
-        },
+        "operation": "executeQuery",
+        "query": "=SELECT * FROM user_states WHERE line_user_id = '{{ $json.userId }}' LIMIT 1",
         "options": {}
       },
       "id": "get-user-state",
       "name": "Get User State",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [910, 200]
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [910, 200],
+      "credentials": {
+        "postgres": {
+          "id": "POSTGRES_CREDENTIAL_ID",
+          "name": "Dokploy PostgreSQL"
+        }
+      }
     },
     {
       "parameters": {
-        "jsCode": "const message = $('Parse LINE Event').first().json.messageText;\nconst userId = $('Parse LINE Event').first().json.userId;\nconst replyToken = $('Parse LINE Event').first().json.replyToken;\n\n// Check user state from Supabase\nconst stateResponse = $('Get User State').first().json;\nlet userState = 'idle';\nlet stateData = {};\n\n// stateResponse could be an array from Supabase REST\nif (Array.isArray(stateResponse) && stateResponse.length > 0) {\n  userState = stateResponse[0].current_state || 'idle';\n  stateData = stateResponse[0].state_data || {};\n} else if (stateResponse && stateResponse.current_state) {\n  userState = stateResponse.current_state;\n  stateData = stateResponse.state_data || {};\n}\n\nconst lowerMsg = message.toLowerCase();\n\nlet route = 'unknown';\n\n// If user is in a multi-step flow, continue that flow\nif (userState !== 'idle') {\n  if (lowerMsg === 'ยกเลิก' || lowerMsg === 'cancel') {\n    route = 'cancel';\n  } else if (userState.startsWith('register_')) {\n    route = 'register_continue';\n  } else if (userState.startsWith('appointment_')) {\n    route = 'appointment_continue';\n  } else {\n    route = 'unknown';\n  }\n} else {\n  // Route based on keywords\n  if (lowerMsg.includes('ลงทะเบียน') || lowerMsg.includes('เพิ่มแมว') || lowerMsg.includes('สมัครแมว')) {\n    route = 'register_start';\n  } else if (lowerMsg.includes('นัดหมาย') || lowerMsg.includes('วัคซีน') || lowerMsg.includes('เพิ่มนัด') || lowerMsg.includes('ตั้งเตือน')) {\n    route = 'appointment_start';\n  } else if (lowerMsg.includes('แมวของฉัน') || lowerMsg.includes('ดูแมว') || lowerMsg.includes('รายชื่อแมว')) {\n    route = 'view_cats';\n  } else if (lowerMsg.includes('ดูนัด') || lowerMsg.includes('นัดของฉัน') || lowerMsg.includes('ตารางนัด')) {\n    route = 'view_appointments';\n  } else if (lowerMsg.includes('ถามหมอ') || lowerMsg.includes('อาการ') || lowerMsg.includes('ป่วย') || lowerMsg.includes('โรค') || lowerMsg.includes('ไม่สบาย')) {\n    route = 'ai_vet';\n  } else if (lowerMsg === 'เมนู' || lowerMsg === 'help' || lowerMsg === 'menu' || lowerMsg === 'สวัสดี' || lowerMsg === 'เริ่ม') {\n    route = 'menu';\n  } else {\n    route = 'ai_vet';\n  }\n}\n\nreturn [{\n  json: {\n    route,\n    userId,\n    replyToken,\n    messageText: message,\n    userState,\n    stateData\n  }\n}];"
+        "jsCode": "const message = $('Parse LINE Event').first().json.messageText;\nconst userId = $('Parse LINE Event').first().json.userId;\nconst replyToken = $('Parse LINE Event').first().json.replyToken;\n\n// Check user state from PostgreSQL\nconst stateRows = $('Get User State').all();\nlet userState = 'idle';\nlet stateData = {};\n\nif (stateRows.length > 0 && stateRows[0].json) {\n  userState = stateRows[0].json.current_state || 'idle';\n  stateData = stateRows[0].json.state_data || {};\n}\n\nconst lowerMsg = message.toLowerCase();\n\nlet route = 'unknown';\n\n// If user is in a multi-step flow, continue that flow\nif (userState !== 'idle') {\n  if (lowerMsg === 'ยกเลิก' || lowerMsg === 'cancel') {\n    route = 'cancel';\n  } else if (userState.startsWith('register_')) {\n    route = 'register_continue';\n  } else if (userState.startsWith('appointment_')) {\n    route = 'appointment_continue';\n  } else {\n    route = 'unknown';\n  }\n} else {\n  // Route based on keywords\n  if (lowerMsg.includes('ลงทะเบียน') || lowerMsg.includes('เพิ่มแมว') || lowerMsg.includes('สมัครแมว')) {\n    route = 'register_start';\n  } else if (lowerMsg.includes('นัดหมาย') || lowerMsg.includes('วัคซีน') || lowerMsg.includes('เพิ่มนัด') || lowerMsg.includes('ตั้งเตือน')) {\n    route = 'appointment_start';\n  } else if (lowerMsg.includes('แมวของฉัน') || lowerMsg.includes('ดูแมว') || lowerMsg.includes('รายชื่อแมว')) {\n    route = 'view_cats';\n  } else if (lowerMsg.includes('ดูนัด') || lowerMsg.includes('นัดของฉัน') || lowerMsg.includes('ตารางนัด')) {\n    route = 'view_appointments';\n  } else if (lowerMsg.includes('ถามหมอ') || lowerMsg.includes('อาการ') || lowerMsg.includes('ป่วย') || lowerMsg.includes('โรค') || lowerMsg.includes('ไม่สบาย')) {\n    route = 'ai_vet';\n  } else if (lowerMsg === 'เมนู' || lowerMsg === 'help' || lowerMsg === 'menu' || lowerMsg === 'สวัสดี' || lowerMsg === 'เริ่ม') {\n    route = 'menu';\n  } else {\n    route = 'ai_vet';\n  }\n}\n\nreturn [{\n  json: {\n    route,\n    userId,\n    replyToken,\n    messageText: message,\n    userState,\n    stateData\n  }\n}];"
       },
       "id": "router-logic",
       "name": "Route Message",
@@ -271,7 +247,7 @@
           "parameters": [
             {
               "name": "Authorization",
-              "value": "=Bearer {{ $env.LINE_CHANNEL_ACCESS_TOKEN }}"
+              "value": "=Bearer {{ $credentials.httpHeaderAuth.value }}"
             },
             {
               "name": "Content-Type",
@@ -288,43 +264,31 @@
       "name": "Reply Menu",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1600, -100]
+      "position": [1600, -100],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "LINE_AUTH_CREDENTIAL_ID",
+          "name": "LINE API Auth"
+        }
+      }
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "={{ $env.SUPABASE_URL }}/rest/v1/user_states",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "apikey",
-              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
-            },
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
-            },
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            },
-            {
-              "name": "Prefer",
-              "value": "resolution=merge-duplicates"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"line_user_id\": \"{{ $('Route Message').first().json.userId }}\",\n  \"current_state\": \"idle\",\n  \"state_data\": {},\n  \"updated_at\": \"{{ new Date().toISOString() }}\"\n}",
+        "operation": "executeQuery",
+        "query": "=INSERT INTO user_states (line_user_id, current_state, state_data, updated_at) VALUES ('{{ $('Route Message').first().json.userId }}', 'idle', '{}', NOW()) ON CONFLICT (line_user_id) DO UPDATE SET current_state = 'idle', state_data = '{}', updated_at = NOW()",
         "options": {}
       },
       "id": "cancel-state",
       "name": "Reset State",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [1600, 700]
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [1600, 700],
+      "credentials": {
+        "postgres": {
+          "id": "POSTGRES_CREDENTIAL_ID",
+          "name": "Dokploy PostgreSQL"
+        }
+      }
     },
     {
       "parameters": {
@@ -335,7 +299,7 @@
           "parameters": [
             {
               "name": "Authorization",
-              "value": "=Bearer {{ $env.LINE_CHANNEL_ACCESS_TOKEN }}"
+              "value": "=Bearer {{ $credentials.httpHeaderAuth.value }}"
             },
             {
               "name": "Content-Type",
@@ -352,53 +316,35 @@
       "name": "Reply Cancel",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1850, 700]
+      "position": [1850, 700],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "LINE_AUTH_CREDENTIAL_ID",
+          "name": "LINE API Auth"
+        }
+      }
     },
     {
       "parameters": {
-        "method": "GET",
-        "url": "={{ $env.SUPABASE_URL }}/rest/v1/cats",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            {
-              "name": "select",
-              "value": "*"
-            },
-            {
-              "name": "line_user_id",
-              "value": "=eq.{{ $('Route Message').first().json.userId }}"
-            },
-            {
-              "name": "order",
-              "value": "created_at.asc"
-            }
-          ]
-        },
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "apikey",
-              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
-            },
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
-            }
-          ]
-        },
+        "operation": "executeQuery",
+        "query": "=SELECT * FROM cats WHERE line_user_id = '{{ $('Route Message').first().json.userId }}' ORDER BY created_at ASC",
         "options": {}
       },
       "id": "fetch-cats",
       "name": "Fetch Cats",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [1600, 350]
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [1600, 350],
+      "credentials": {
+        "postgres": {
+          "id": "POSTGRES_CREDENTIAL_ID",
+          "name": "Dokploy PostgreSQL"
+        }
+      }
     },
     {
       "parameters": {
-        "jsCode": "const cats = $input.first().json;\nconst replyToken = $('Route Message').first().json.replyToken;\n\nlet text = '';\nif (Array.isArray(cats) && cats.length > 0) {\n  text = '🐱 แมวของคุณ:\\n\\n';\n  cats.forEach((cat, i) => {\n    const bday = cat.birthday ? new Date(cat.birthday).toLocaleDateString('th-TH') : 'ไม่ระบุ';\n    text += `${i + 1}. ${cat.name}\\n   พันธุ์: ${cat.breed}\\n   วันเกิด: ${bday}\\n\\n`;\n  });\n} else {\n  text = '😿 คุณยังไม่มีแมวที่ลงทะเบียน\\nพิมพ์ \"ลงทะเบียนแมว\" เพื่อเพิ่มแมวตัวแรก!';\n}\n\nreturn [{ json: { replyToken, text } }];"
+        "jsCode": "const cats = $('Fetch Cats').all().map(item => item.json);\nconst replyToken = $('Route Message').first().json.replyToken;\n\nlet text = '';\nif (cats.length > 0) {\n  text = '🐱 แมวของคุณ:\\n\\n';\n  cats.forEach((cat, i) => {\n    const bday = cat.birthday ? new Date(cat.birthday).toLocaleDateString('th-TH') : 'ไม่ระบุ';\n    text += `${i + 1}. ${cat.name}\\n   พันธุ์: ${cat.breed}\\n   วันเกิด: ${bday}\\n\\n`;\n  });\n} else {\n  text = '😿 คุณยังไม่มีแมวที่ลงทะเบียน\\nพิมพ์ \"ลงทะเบียนแมว\" เพื่อเพิ่มแมวตัวแรก!';\n}\n\nreturn [{ json: { replyToken, text } }];"
       },
       "id": "format-cats",
       "name": "Format Cat List",
@@ -415,7 +361,7 @@
           "parameters": [
             {
               "name": "Authorization",
-              "value": "=Bearer {{ $env.LINE_CHANNEL_ACCESS_TOKEN }}"
+              "value": "=Bearer {{ $credentials.httpHeaderAuth.value }}"
             },
             {
               "name": "Content-Type",
@@ -432,57 +378,35 @@
       "name": "Reply Cat List",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [2100, 350]
+      "position": [2100, 350],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "LINE_AUTH_CREDENTIAL_ID",
+          "name": "LINE API Auth"
+        }
+      }
     },
     {
       "parameters": {
-        "method": "GET",
-        "url": "={{ $env.SUPABASE_URL }}/rest/v1/appointments",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            {
-              "name": "select",
-              "value": "*,cats(name)"
-            },
-            {
-              "name": "line_user_id",
-              "value": "=eq.{{ $('Route Message').first().json.userId }}"
-            },
-            {
-              "name": "appointment_date",
-              "value": "=gte.{{ new Date().toISOString() }}"
-            },
-            {
-              "name": "order",
-              "value": "appointment_date.asc"
-            }
-          ]
-        },
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "apikey",
-              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
-            },
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
-            }
-          ]
-        },
+        "operation": "executeQuery",
+        "query": "=SELECT a.*, c.name as cat_name FROM appointments a LEFT JOIN cats c ON a.cat_id = c.id WHERE a.line_user_id = '{{ $('Route Message').first().json.userId }}' AND a.appointment_date >= NOW() ORDER BY a.appointment_date ASC",
         "options": {}
       },
       "id": "fetch-appointments",
       "name": "Fetch Appointments",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [1600, 500]
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [1600, 500],
+      "credentials": {
+        "postgres": {
+          "id": "POSTGRES_CREDENTIAL_ID",
+          "name": "Dokploy PostgreSQL"
+        }
+      }
     },
     {
       "parameters": {
-        "jsCode": "const appointments = $input.first().json;\nconst replyToken = $('Route Message').first().json.replyToken;\n\nlet text = '';\nif (Array.isArray(appointments) && appointments.length > 0) {\n  text = '📅 นัดหมายที่กำลังจะมาถึง:\\n\\n';\n  appointments.forEach((apt, i) => {\n    const date = new Date(apt.appointment_date).toLocaleString('th-TH');\n    const catName = apt.cats ? apt.cats.name : 'ไม่ระบุ';\n    text += `${i + 1}. ${apt.title}\\n   🐱 แมว: ${catName}\\n   📆 วันที่: ${date}\\n   🔔 เตือนล่วงหน้า: ${apt.remind_before_hours} ชม.\\n\\n`;\n  });\n} else {\n  text = '📅 ไม่มีนัดหมายที่กำลังจะมาถึง\\nพิมพ์ \"นัดหมาย\" เพื่อเพิ่มนัดใหม่';\n}\n\nreturn [{ json: { replyToken, text } }];"
+        "jsCode": "const appointments = $('Fetch Appointments').all().map(item => item.json);\nconst replyToken = $('Route Message').first().json.replyToken;\n\nlet text = '';\nif (appointments.length > 0) {\n  text = '📅 นัดหมายที่กำลังจะมาถึง:\\n\\n';\n  appointments.forEach((apt, i) => {\n    const date = new Date(apt.appointment_date).toLocaleString('th-TH');\n    const catName = apt.cat_name || 'ไม่ระบุ';\n    text += `${i + 1}. ${apt.title}\\n   🐱 แมว: ${catName}\\n   📆 วันที่: ${date}\\n   🔔 เตือนล่วงหน้า: ${apt.remind_before_hours} ชม.\\n\\n`;\n  });\n} else {\n  text = '📅 ไม่มีนัดหมายที่กำลังจะมาถึง\\nพิมพ์ \"นัดหมาย\" เพื่อเพิ่มนัดใหม่';\n}\n\nreturn [{ json: { replyToken, text } }];"
       },
       "id": "format-appointments",
       "name": "Format Appointments",
@@ -499,7 +423,7 @@
           "parameters": [
             {
               "name": "Authorization",
-              "value": "=Bearer {{ $env.LINE_CHANNEL_ACCESS_TOKEN }}"
+              "value": "=Bearer {{ $credentials.httpHeaderAuth.value }}"
             },
             {
               "name": "Content-Type",
@@ -516,7 +440,13 @@
       "name": "Reply Appointments",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [2100, 500]
+      "position": [2100, 500],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "LINE_AUTH_CREDENTIAL_ID",
+          "name": "LINE API Auth"
+        }
+      }
     }
   ],
   "connections": {
