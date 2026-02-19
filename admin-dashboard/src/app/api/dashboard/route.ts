@@ -15,14 +15,14 @@ export async function GET(request: NextRequest) {
             (SELECT COUNT(*) FROM cats) AS total_cats,
             (SELECT COUNT(DISTINCT line_user_id) FROM cats) AS total_users,
             (SELECT COUNT(*) FROM appointments) AS total_appointments,
-            (SELECT COUNT(*) FROM appointments WHERE appointment_date::date = CURRENT_DATE) AS today_appointments,
+            (SELECT COUNT(*) FROM appointments WHERE (appointment_date AT TIME ZONE 'Asia/Bangkok')::date = (NOW() AT TIME ZONE 'Asia/Bangkok')::date) AS today_appointments,
             (SELECT COUNT(*) FROM appointments WHERE appointment_date > NOW() AND notified = false) AS pending_notifications
         `),
         pool.query(`
           SELECT a.id, a.title, a.appointment_date, a.notified, c.name AS cat_name, a.line_user_id
           FROM appointments a
           JOIN cats c ON a.cat_id = c.id
-          WHERE a.appointment_date::date = CURRENT_DATE
+          WHERE (a.appointment_date AT TIME ZONE 'Asia/Bangkok')::date = (NOW() AT TIME ZONE 'Asia/Bangkok')::date
           ORDER BY a.appointment_date ASC
         `),
         pool.query(`
