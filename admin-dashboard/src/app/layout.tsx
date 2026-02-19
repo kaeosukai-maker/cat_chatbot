@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Cat Chatbot Admin",
+  title: "Cat care assistant Admin",
   description: "ระบบจัดการข้อมูลแมวและนัดหมาย",
 };
 

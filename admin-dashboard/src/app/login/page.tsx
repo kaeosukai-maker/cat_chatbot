@@ -44,7 +44,7 @@ export default function LoginPage() {
           <div className="inline-flex items-center justify-center w-16 h-16 bg-orange-100 rounded-full mb-4">
             <Cat className="w-8 h-8 text-orange-600" />
           </div>
-          <h1 className="text-2xl font-bold text-gray-800">Cat Chatbot Admin</h1>
+          <h1 className="text-2xl font-bold text-gray-800">Cat care assistant Admin</h1>
           <p className="text-gray-500 mt-1">เข้าสู่ระบบเพื่อจัดการข้อมูล</p>
         </div>
 
