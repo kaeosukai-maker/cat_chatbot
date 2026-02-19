@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   Cat,
   CalendarDays,
@@ -152,7 +153,16 @@ export default function Home() {
               <p className="text-xs text-gray-400">Dashboard</p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <Link href="/appointments"
+              className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-purple-600 hover:bg-purple-50 rounded-lg transition">
+              <CalendarDays className="w-4 h-4" /> นัดหมาย
+            </Link>
+            <Link href="/cats"
+              className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-orange-600 hover:bg-orange-50 rounded-lg transition">
+              <Cat className="w-4 h-4" /> แมว
+            </Link>
+            <div className="w-px h-6 bg-gray-200 mx-1" />
             <button
               onClick={fetchData}
               disabled={loading}
