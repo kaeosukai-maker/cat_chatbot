@@ -47,15 +47,55 @@
     },
     {
       "parameters": {
+        "method": "GET",
+        "url": "=https://api.line.me/v2/bot/profile/{{ $json.userId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "get-line-profile",
+      "name": "Get LINE Profile",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [690, 500],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "LINE_AUTH_CREDENTIAL_ID",
+          "name": "LINE API Auth"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
         "operation": "executeQuery",
-        "query": "=SELECT * FROM user_states WHERE line_user_id = '{{ $json.userId }}' LIMIT 1",
+        "query": "=INSERT INTO user_states (line_user_id, current_state, state_data, display_name, updated_at) VALUES ('{{ $('Parse LINE Event').first().json.userId }}', 'idle', '{}', '{{ $json.displayName }}', NOW()) ON CONFLICT (line_user_id) DO UPDATE SET display_name = '{{ $json.displayName }}', updated_at = NOW()",
+        "options": {}
+      },
+      "id": "save-display-name",
+      "name": "Save Display Name",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [910, 500],
+      "credentials": {
+        "postgres": {
+          "id": "POSTGRES_CREDENTIAL_ID",
+          "name": "Dokploy PostgreSQL"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=SELECT * FROM user_states WHERE line_user_id = '{{ $('Parse LINE Event').first().json.userId }}' LIMIT 1",
         "options": {}
       },
       "id": "get-user-state",
       "name": "Get User State",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [910, 400],
+      "position": [1130, 500],
       "credentials": {
         "postgres": {
           "id": "POSTGRES_CREDENTIAL_ID",
@@ -967,6 +1007,16 @@
     "Is Valid Event?": {
       "main": [
         [],
+        [{ "node": "Get LINE Profile", "type": "main", "index": 0 }]
+      ]
+    },
+    "Get LINE Profile": {
+      "main": [
+        [{ "node": "Save Display Name", "type": "main", "index": 0 }]
+      ]
+    },
+    "Save Display Name": {
+      "main": [
         [{ "node": "Get User State", "type": "main", "index": 0 }]
       ]
     },

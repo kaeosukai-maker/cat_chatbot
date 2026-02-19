@@ -16,6 +16,7 @@ interface CatRecord {
   line_user_id: string;
   created_at: string;
   appointment_count: number;
+  owner_name: string;
 }
 
 function formatDate(iso: string | null) {
@@ -136,7 +137,7 @@ export default function CatsPage() {
                   <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">สายพันธุ์</th>
                   <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">วันเกิด</th>
                   <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">นัดหมาย</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">LINE User</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">เจ้าของ</th>
                   <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">ลงทะเบียน</th>
                   <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">จัดการ</th>
                 </tr>
@@ -163,10 +164,10 @@ export default function CatsPage() {
                             className="border border-orange-300 rounded-lg px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
                         </td>
                         <td className="px-4 py-2 text-sm text-gray-500">{cat.appointment_count}</td>
-                        <td className="px-4 py-2">
-                          <span className="text-xs bg-gray-100 text-gray-500 px-2 py-1 rounded font-mono">{cat.line_user_id.slice(0, 10)}...</span>
+                        <td className="px-4 py-3">
+                          <span className="text-sm font-medium text-gray-700">{cat.owner_name}</span>
                         </td>
-                        <td className="px-4 py-2 text-sm text-gray-500">{formatDate(cat.created_at)}</td>
+                        <td className="px-4 py-3 text-sm text-gray-500">{formatDate(cat.created_at)}</td>
                         <td className="px-4 py-2">
                           <div className="flex gap-1">
                             <button onClick={() => saveEdit(cat.id)} disabled={saving}
@@ -192,7 +193,7 @@ export default function CatsPage() {
                           </Link>
                         </td>
                         <td className="px-4 py-3">
-                          <span className="text-xs bg-gray-100 text-gray-500 px-2 py-1 rounded font-mono">{cat.line_user_id.slice(0, 10)}...</span>
+                          <span className="text-sm font-medium text-gray-700">{cat.owner_name}</span>
                         </td>
                         <td className="px-4 py-3 text-gray-500 text-sm">{formatDate(cat.created_at)}</td>
                         <td className="px-4 py-3">

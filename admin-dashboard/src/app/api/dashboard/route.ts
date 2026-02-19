@@ -19,23 +19,29 @@ export async function GET(request: NextRequest) {
             (SELECT COUNT(*) FROM appointments WHERE appointment_date > NOW() AND notified = false) AS pending_notifications
         `),
         pool.query(`
-          SELECT a.id, a.title, a.appointment_date, a.notified, c.name AS cat_name, a.line_user_id
+          SELECT a.id, a.title, a.appointment_date, a.notified, c.name AS cat_name, a.line_user_id,
+                 COALESCE(u.display_name, a.line_user_id) AS owner_name
           FROM appointments a
           JOIN cats c ON a.cat_id = c.id
+          LEFT JOIN user_states u ON u.line_user_id = a.line_user_id
           WHERE (a.appointment_date AT TIME ZONE 'Asia/Bangkok')::date = (NOW() AT TIME ZONE 'Asia/Bangkok')::date
           ORDER BY a.appointment_date ASC
         `),
         pool.query(`
-          SELECT a.id, a.title, a.appointment_date, a.notified, c.name AS cat_name, a.line_user_id
+          SELECT a.id, a.title, a.appointment_date, a.notified, c.name AS cat_name, a.line_user_id,
+                 COALESCE(u.display_name, a.line_user_id) AS owner_name
           FROM appointments a
           JOIN cats c ON a.cat_id = c.id
+          LEFT JOIN user_states u ON u.line_user_id = a.line_user_id
           WHERE a.appointment_date > NOW()
           ORDER BY a.appointment_date ASC
           LIMIT 20
         `),
         pool.query(`
-          SELECT c.id, c.name, c.breed, c.birthday, c.line_user_id, c.created_at
+          SELECT c.id, c.name, c.breed, c.birthday, c.line_user_id, c.created_at,
+                 COALESCE(u.display_name, c.line_user_id) AS owner_name
           FROM cats c
+          LEFT JOIN user_states u ON u.line_user_id = c.line_user_id
           ORDER BY c.created_at DESC
           LIMIT 20
         `),

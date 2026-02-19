@@ -31,6 +31,7 @@ interface Appointment {
   notified: boolean;
   cat_name: string;
   line_user_id: string;
+  owner_name: string;
 }
 
 interface CatRecord {
@@ -40,6 +41,7 @@ interface CatRecord {
   birthday: string | null;
   line_user_id: string;
   created_at: string;
+  owner_name: string;
 }
 
 interface DashboardData {
@@ -217,6 +219,7 @@ export default function Home() {
                         <p className="text-sm text-gray-500">
                           {apt.cat_name} &middot; {formatDateTime(apt.appointment_date)}
                         </p>
+                        <p className="text-xs text-gray-400">👤 {apt.owner_name}</p>
                       </div>
                       {apt.notified ? (
                         <CheckCircle2 className="w-5 h-5 text-green-500 shrink-0" />
@@ -254,6 +257,7 @@ export default function Home() {
                         <p className="text-sm text-gray-500">
                           {apt.cat_name} &middot; {formatDateTime(apt.appointment_date)}
                         </p>
+                        <p className="text-xs text-gray-400">👤 {apt.owner_name}</p>
                       </div>
                       {apt.notified ? (
                         <CheckCircle2 className="w-5 h-5 text-green-500 shrink-0" />
@@ -284,7 +288,7 @@ export default function Home() {
                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">ชื่อแมว</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">สายพันธุ์</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">วันเกิด</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">LINE User</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">เจ้าของ</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">ลงทะเบียนเมื่อ</th>
                 </tr>
               </thead>
@@ -304,8 +308,8 @@ export default function Home() {
                         {cat.birthday ? formatDate(cat.birthday) : "-"}
                       </td>
                       <td className="px-6 py-3">
-                        <span className="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded font-mono">
-                          {cat.line_user_id.slice(0, 10)}...
+                        <span className="text-sm text-gray-700 font-medium">
+                          {cat.owner_name}
                         </span>
                       </td>
                       <td className="px-6 py-3 text-gray-500 text-sm">
