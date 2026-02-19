@@ -151,7 +151,7 @@ export default function Home() {
               <PawPrint className="w-6 h-6 text-orange-600" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-gray-800">Cat ChCat care assistant Admin</h1>
+              <h1 className="text-xl font-bold text-gray-800">Cat care assistant Admin</h1>
               <p className="text-xs text-gray-400">Dashboard</p>
             </div>
           </div>
