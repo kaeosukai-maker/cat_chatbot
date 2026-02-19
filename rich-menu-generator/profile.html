@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>Profile Picture Generator</title>
+  <style>
+    body { margin: 0; background: #1a1a2e; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; font-family: 'Segoe UI', sans-serif; gap: 24px; }
+    h1 { color: #fff; font-size: 20px; margin: 0; }
+    .canvases { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+    .card { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .card p { color: #aaa; font-size: 13px; margin: 0; }
+    canvas { border-radius: 50%; box-shadow: 0 8px 32px rgba(0,0,0,0.6); }
+    .buttons { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    button { padding: 12px 28px; background: #06c755; color: white; border: none; border-radius: 8px; font-size: 15px; cursor: pointer; font-weight: bold; }
+    button:hover { background: #05a847; }
+    button.alt { background: #5865F2; }
+    button.alt:hover { background: #4752C4; }
+  </style>
+</head>
+<body>
+  <h1>🐱 Cat Chatbot — Profile Picture</h1>
+
+  <div class="canvases">
+    <div class="card">
+      <canvas id="c1" width="640" height="640"></canvas>
+      <p>Style 1: Orange Gradient</p>
+      <button onclick="download('c1','profile-orange.png')">⬇️ Download</button>
+    </div>
+    <div class="card">
+      <canvas id="c2" width="640" height="640"></canvas>
+      <p>Style 2: Teal & Purple</p>
+      <button onclick="download('c2','profile-teal.png')">⬇️ Download</button>
+    </div>
+    <div class="card">
+      <canvas id="c3" width="640" height="640"></canvas>
+      <p>Style 3: Dark & Minimal</p>
+      <button onclick="download('c3','profile-dark.png')">⬇️ Download</button>
+    </div>
+  </div>
+
+  <script>
+    function drawProfile1(id) {
+      const canvas = document.getElementById(id);
+      const ctx = canvas.getContext('2d');
+      const S = 640, cx = S/2, cy = S/2, r = S/2;
+
+      // Background gradient
+      const bg = ctx.createRadialGradient(cx - 80, cy - 80, 20, cx, cy, r);
+      bg.addColorStop(0, '#FFB347');
+      bg.addColorStop(0.5, '#FF6B35');
+      bg.addColorStop(1, '#C0392B');
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = bg;
+      ctx.fill();
+
+      // Soft inner glow
+      const glow = ctx.createRadialGradient(cx, cy - 60, 10, cx, cy, r * 0.9);
+      glow.addColorStop(0, 'rgba(255,255,255,0.18)');
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = glow;
+      ctx.fill();
+
+      drawCatFace(ctx, cx, cy, S);
+    }
+
+    function drawProfile2(id) {
+      const canvas = document.getElementById(id);
+      const ctx = canvas.getContext('2d');
+      const S = 640, cx = S/2, cy = S/2, r = S/2;
+
+      const bg = ctx.createLinearGradient(0, 0, S, S);
+      bg.addColorStop(0, '#4ECDC4');
+      bg.addColorStop(0.5, '#7B68EE');
+      bg.addColorStop(1, '#FF6B9D');
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = bg;
+      ctx.fill();
+
+      const glow = ctx.createRadialGradient(cx, cy - 60, 10, cx, cy, r * 0.9);
+      glow.addColorStop(0, 'rgba(255,255,255,0.2)');
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = glow;
+      ctx.fill();
+
+      drawCatFace(ctx, cx, cy, S);
+    }
+
+    function drawProfile3(id) {
+      const canvas = document.getElementById(id);
+      const ctx = canvas.getContext('2d');
+      const S = 640, cx = S/2, cy = S/2, r = S/2;
+
+      const bg = ctx.createRadialGradient(cx, cy, 20, cx, cy, r);
+      bg.addColorStop(0, '#2C3E50');
+      bg.addColorStop(1, '#1a1a2e');
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = bg;
+      ctx.fill();
+
+      // Stars
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      const stars = [[80,90],[500,120],[150,480],[560,400],[320,60],[420,530],[60,300],[580,250]];
+      stars.forEach(([sx, sy]) => {
+        ctx.beginPath();
+        ctx.arc(sx, sy, 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      drawCatFace(ctx, cx, cy, S, true);
+    }
+
+    function drawCatFace(ctx, cx, cy, S, dark = false) {
+      const scale = S / 640;
+      const white = dark ? '#E8E8E8' : 'rgba(255,255,255,0.92)';
+      const shadow = dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.12)';
+
+      // Head circle
+      ctx.beginPath();
+      ctx.arc(cx, cy + 20 * scale, 200 * scale, 0, Math.PI * 2);
+      ctx.fillStyle = white;
+      ctx.fill();
+
+      // Ears (left)
+      ctx.beginPath();
+      ctx.moveTo(cx - 160 * scale, cy - 120 * scale);
+      ctx.lineTo(cx - 90 * scale, cy - 220 * scale);
+      ctx.lineTo(cx - 30 * scale, cy - 130 * scale);
+      ctx.closePath();
+      ctx.fillStyle = white;
+      ctx.fill();
+
+      // Ears (right)
+      ctx.beginPath();
+      ctx.moveTo(cx + 160 * scale, cy - 120 * scale);
+      ctx.lineTo(cx + 90 * scale, cy - 220 * scale);
+      ctx.lineTo(cx + 30 * scale, cy - 130 * scale);
+      ctx.closePath();
+      ctx.fillStyle = white;
+      ctx.fill();
+
+      // Inner ears
+      const innerEarColor = dark ? '#9B59B6' : '#FFB6C1';
+      ctx.beginPath();
+      ctx.moveTo(cx - 145 * scale, cy - 125 * scale);
+      ctx.lineTo(cx - 90 * scale, cy - 200 * scale);
+      ctx.lineTo(cx - 45 * scale, cy - 135 * scale);
+      ctx.closePath();
+      ctx.fillStyle = innerEarColor;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(cx + 145 * scale, cy - 125 * scale);
+      ctx.lineTo(cx + 90 * scale, cy - 200 * scale);
+      ctx.lineTo(cx + 45 * scale, cy - 135 * scale);
+      ctx.closePath();
+      ctx.fillStyle = innerEarColor;
+      ctx.fill();
+
+      // Eyes
+      const eyeY = cy - 20 * scale;
+      const eyeColor = dark ? '#00D4FF' : '#2C3E50';
+
+      // Left eye
+      ctx.beginPath();
+      ctx.ellipse(cx - 65 * scale, eyeY, 32 * scale, 36 * scale, 0, 0, Math.PI * 2);
+      ctx.fillStyle = eyeColor;
+      ctx.fill();
+
+      // Right eye
+      ctx.beginPath();
+      ctx.ellipse(cx + 65 * scale, eyeY, 32 * scale, 36 * scale, 0, 0, Math.PI * 2);
+      ctx.fillStyle = eyeColor;
+      ctx.fill();
+
+      // Eye shine
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.beginPath();
+      ctx.arc(cx - 55 * scale, eyeY - 10 * scale, 10 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx + 75 * scale, eyeY - 10 * scale, 10 * scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Nose
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 30 * scale);
+      ctx.lineTo(cx - 14 * scale, cy + 50 * scale);
+      ctx.lineTo(cx + 14 * scale, cy + 50 * scale);
+      ctx.closePath();
+      ctx.fillStyle = dark ? '#FF69B4' : '#FF9999';
+      ctx.fill();
+
+      // Mouth
+      ctx.strokeStyle = dark ? '#aaa' : 'rgba(0,0,0,0.4)';
+      ctx.lineWidth = 5 * scale;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 50 * scale);
+      ctx.quadraticCurveTo(cx - 40 * scale, cy + 80 * scale, cx - 60 * scale, cy + 65 * scale);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 50 * scale);
+      ctx.quadraticCurveTo(cx + 40 * scale, cy + 80 * scale, cx + 60 * scale, cy + 65 * scale);
+      ctx.stroke();
+
+      // Whiskers
+      ctx.strokeStyle = dark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.25)';
+      ctx.lineWidth = 3 * scale;
+      const whiskers = [
+        [cx - 30 * scale, cy + 45 * scale, cx - 180 * scale, cy + 35 * scale],
+        [cx - 30 * scale, cy + 55 * scale, cx - 180 * scale, cy + 55 * scale],
+        [cx - 30 * scale, cy + 65 * scale, cx - 180 * scale, cy + 75 * scale],
+        [cx + 30 * scale, cy + 45 * scale, cx + 180 * scale, cy + 35 * scale],
+        [cx + 30 * scale, cy + 55 * scale, cx + 180 * scale, cy + 55 * scale],
+        [cx + 30 * scale, cy + 65 * scale, cx + 180 * scale, cy + 75 * scale],
+      ];
+      whiskers.forEach(([x1, y1, x2, y2]) => {
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      });
+    }
+
+    drawProfile1('c1');
+    drawProfile2('c2');
+    drawProfile3('c3');
+
+    function download(id, filename) {
+      const canvas = document.getElementById(id);
+      const link = document.createElement('a');
+      link.download = filename;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+  </script>
+</body>
+</html>

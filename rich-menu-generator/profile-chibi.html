@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>Chibi Cat Profile</title>
+  <style>
+    body { margin: 0; background: #1a1a2e; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; font-family: 'Segoe UI', sans-serif; gap: 20px; padding: 32px; box-sizing: border-box; }
+    h1 { color: #fff; font-size: 22px; margin: 0; }
+    p.sub { color: #aaa; font-size: 13px; margin: 0; }
+    .canvases { display: flex; gap: 40px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+    .card { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .card span { color: #ccc; font-size: 13px; }
+    canvas { border-radius: 50%; box-shadow: 0 8px 40px rgba(0,0,0,0.7); }
+    button { padding: 10px 26px; background: #06c755; color: white; border: none; border-radius: 8px; font-size: 14px; cursor: pointer; font-weight: bold; }
+    button:hover { background: #05a847; }
+  </style>
+</head>
+<body>
+  <h1>🐱 Chibi Cat — Official Style</h1>
+  <p class="sub">แมวสวมสูท ดูเป็นทางการ สไตล์ Chibi</p>
+
+  <div class="canvases">
+    <div class="card">
+      <canvas id="c1" width="640" height="640"></canvas>
+      <span>Navy Blue Suit</span>
+      <button onclick="dl('c1','chibi-navy.png')">⬇️ Download</button>
+    </div>
+    <div class="card">
+      <canvas id="c2" width="640" height="640"></canvas>
+      <span>Charcoal Suit</span>
+      <button onclick="dl('c2','chibi-charcoal.png')">⬇️ Download</button>
+    </div>
+    <div class="card">
+      <canvas id="c3" width="640" height="640"></canvas>
+      <span>White Coat (Vet)</span>
+      <button onclick="dl('c3','chibi-vet.png')">⬇️ Download</button>
+    </div>
+  </div>
+
+  <script>
+    // ─── Color themes ───────────────────────────────────────────────
+    const themes = [
+      {
+        bgFrom: '#1B2A6B', bgTo: '#2E4A9E',       // navy bg
+        suit: '#1B2A6B', suitShade: '#142060',
+        shirt: '#FFFFFF', tie: '#E74C3C',
+        furBody: '#F5DEB3', furFace: '#FAEBD7',
+        eyeColor: '#1a1a2e', noseColor: '#E8A0A0',
+        label: null
+      },
+      {
+        bgFrom: '#2C2C2C', bgTo: '#4A4A4A',
+        suit: '#3A3A3A', suitShade: '#222222',
+        shirt: '#F0F0F0', tie: '#2ECC71',
+        furBody: '#D2B48C', furFace: '#F5DEB3',
+        eyeColor: '#1a1a2e', noseColor: '#E8A0A0',
+        label: null
+      },
+      {
+        bgFrom: '#E8F4FD', bgTo: '#B8D9F0',
+        suit: '#FFFFFF', suitShade: '#D0E8F5',
+        shirt: '#FFFFFF', tie: '#3498DB',
+        furBody: '#F5DEB3', furFace: '#FAEBD7',
+        eyeColor: '#1a1a2e', noseColor: '#E8A0A0',
+        label: '🏥'
+      }
+    ];
+
+    function draw(canvasId, t) {
+      const cv = document.getElementById(canvasId);
+      const ctx = cv.getContext('2d');
+      const S = 640;
+      ctx.clearRect(0, 0, S, S);
+
+      // ── clip to circle ──
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(S/2, S/2, S/2, 0, Math.PI*2);
+      ctx.clip();
+
+      // ── Background gradient ──
+      const bg = ctx.createLinearGradient(0, 0, S, S);
+      bg.addColorStop(0, t.bgFrom);
+      bg.addColorStop(1, t.bgTo);
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, S, S);
+
+      // subtle circle pattern
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 2;
+      for (let r = 60; r < 400; r += 60) {
+        ctx.beginPath();
+        ctx.arc(S/2, S/2, r, 0, Math.PI*2);
+        ctx.stroke();
+      }
+
+      const cx = S / 2;
+
+      // ── BODY / SUIT ──
+      // Torso (trapezoid-ish)
+      const bodyTop = 430, bodyW = 260, bodyH = 260;
+      ctx.beginPath();
+      ctx.moveTo(cx - bodyW/2 - 20, S + 10);
+      ctx.lineTo(cx + bodyW/2 + 20, S + 10);
+      ctx.lineTo(cx + bodyW/2 - 10, bodyTop);
+      ctx.lineTo(cx - bodyW/2 + 10, bodyTop);
+      ctx.closePath();
+      ctx.fillStyle = t.suit;
+      ctx.fill();
+
+      // Suit lapels (V-shape)
+      // Left lapel
+      ctx.beginPath();
+      ctx.moveTo(cx - 10, bodyTop + 10);
+      ctx.lineTo(cx - 80, bodyTop + 80);
+      ctx.lineTo(cx - 50, bodyTop + 10);
+      ctx.closePath();
+      ctx.fillStyle = t.suitShade;
+      ctx.fill();
+
+      // Right lapel
+      ctx.beginPath();
+      ctx.moveTo(cx + 10, bodyTop + 10);
+      ctx.lineTo(cx + 80, bodyTop + 80);
+      ctx.lineTo(cx + 50, bodyTop + 10);
+      ctx.closePath();
+      ctx.fillStyle = t.suitShade;
+      ctx.fill();
+
+      // Shirt (white strip center)
+      ctx.beginPath();
+      ctx.moveTo(cx - 10, bodyTop + 10);
+      ctx.lineTo(cx + 10, bodyTop + 10);
+      ctx.lineTo(cx + 30, S + 10);
+      ctx.lineTo(cx - 30, S + 10);
+      ctx.closePath();
+      ctx.fillStyle = t.shirt;
+      ctx.fill();
+
+      // Tie
+      ctx.beginPath();
+      ctx.moveTo(cx - 14, bodyTop + 20);
+      ctx.lineTo(cx + 14, bodyTop + 20);
+      ctx.lineTo(cx + 22, bodyTop + 120);
+      ctx.lineTo(cx, bodyTop + 150);
+      ctx.lineTo(cx - 22, bodyTop + 120);
+      ctx.closePath();
+      ctx.fillStyle = t.tie;
+      ctx.fill();
+      // Tie knot
+      ctx.beginPath();
+      ctx.moveTo(cx - 12, bodyTop + 20);
+      ctx.lineTo(cx + 12, bodyTop + 20);
+      ctx.lineTo(cx + 8, bodyTop + 42);
+      ctx.lineTo(cx - 8, bodyTop + 42);
+      ctx.closePath();
+      ctx.fillStyle = shadeColor(t.tie, -30);
+      ctx.fill();
+
+      // Suit buttons
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      [bodyTop + 170, bodyTop + 210].forEach(by => {
+        ctx.beginPath();
+        ctx.arc(cx, by, 7, 0, Math.PI*2);
+        ctx.fill();
+      });
+
+      // Pocket square (left chest)
+      ctx.fillStyle = t.tie;
+      ctx.fillRect(cx - 100, bodyTop + 40, 28, 20);
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.fillRect(cx - 97, bodyTop + 38, 22, 8);
+
+      // ── NECK ──
+      ctx.beginPath();
+      ctx.roundRect(cx - 28, 370, 56, 70, 10);
+      ctx.fillStyle = t.furBody;
+      ctx.fill();
+
+      // ── HEAD ──
+      const headCY = 290;
+      const headR = 175;
+
+      // Head shadow
+      ctx.beginPath();
+      ctx.ellipse(cx + 6, headCY + 8, headR, headR - 10, 0, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(0,0,0,0.15)';
+      ctx.fill();
+
+      // Head
+      ctx.beginPath();
+      ctx.arc(cx, headCY, headR, 0, Math.PI*2);
+      ctx.fillStyle = t.furFace;
+      ctx.fill();
+
+      // ── EARS ──
+      // Left ear outer
+      ctx.beginPath();
+      ctx.moveTo(cx - 140, headCY - 100);
+      ctx.lineTo(cx - 80, headCY - 220);
+      ctx.lineTo(cx - 20, headCY - 120);
+      ctx.closePath();
+      ctx.fillStyle = t.furFace;
+      ctx.fill();
+
+      // Left ear inner
+      ctx.beginPath();
+      ctx.moveTo(cx - 128, headCY - 105);
+      ctx.lineTo(cx - 82, headCY - 200);
+      ctx.lineTo(cx - 32, headCY - 125);
+      ctx.closePath();
+      ctx.fillStyle = '#FFB6C1';
+      ctx.fill();
+
+      // Right ear outer
+      ctx.beginPath();
+      ctx.moveTo(cx + 140, headCY - 100);
+      ctx.lineTo(cx + 80, headCY - 220);
+      ctx.lineTo(cx + 20, headCY - 120);
+      ctx.closePath();
+      ctx.fillStyle = t.furFace;
+      ctx.fill();
+
+      // Right ear inner
+      ctx.beginPath();
+      ctx.moveTo(cx + 128, headCY - 105);
+      ctx.lineTo(cx + 82, headCY - 200);
+      ctx.lineTo(cx + 32, headCY - 125);
+      ctx.closePath();
+      ctx.fillStyle = '#FFB6C1';
+      ctx.fill();
+
+      // ── FACE MARKINGS (chibi cheek blush) ──
+      ctx.beginPath();
+      ctx.ellipse(cx - 100, headCY + 50, 38, 22, -0.2, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(255,150,150,0.35)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(cx + 100, headCY + 50, 38, 22, 0.2, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(255,150,150,0.35)';
+      ctx.fill();
+
+      // ── EYES (big chibi eyes) ──
+      const eyeY = headCY + 10;
+      const eyeRx = 42, eyeRy = 48;
+
+      // Eye whites
+      ctx.beginPath();
+      ctx.ellipse(cx - 58, eyeY, eyeRx, eyeRy, 0, 0, Math.PI*2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(cx + 58, eyeY, eyeRx, eyeRy, 0, 0, Math.PI*2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+
+      // Iris
+      ctx.beginPath();
+      ctx.ellipse(cx - 58, eyeY + 4, 28, 36, 0, 0, Math.PI*2);
+      ctx.fillStyle = t.eyeColor;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(cx + 58, eyeY + 4, 28, 36, 0, 0, Math.PI*2);
+      ctx.fillStyle = t.eyeColor;
+      ctx.fill();
+
+      // Eye shine (large)
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.beginPath();
+      ctx.arc(cx - 46, eyeY - 10, 12, 0, Math.PI*2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx + 70, eyeY - 10, 12, 0, Math.PI*2);
+      ctx.fill();
+      // small shine
+      ctx.beginPath();
+      ctx.arc(cx - 68, eyeY + 10, 6, 0, Math.PI*2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx + 48, eyeY + 10, 6, 0, Math.PI*2);
+      ctx.fill();
+
+      // Eye outline
+      ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(cx - 58, eyeY, eyeRx, eyeRy, 0, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(cx + 58, eyeY, eyeRx, eyeRy, 0, 0, Math.PI*2);
+      ctx.stroke();
+
+      // ── NOSE ──
+      ctx.beginPath();
+      ctx.moveTo(cx, headCY + 72);
+      ctx.lineTo(cx - 16, headCY + 90);
+      ctx.lineTo(cx + 16, headCY + 90);
+      ctx.closePath();
+      ctx.fillStyle = t.noseColor;
+      ctx.fill();
+
+      // ── MOUTH ──
+      ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx, headCY + 90);
+      ctx.quadraticCurveTo(cx - 36, headCY + 118, cx - 52, headCY + 108);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx, headCY + 90);
+      ctx.quadraticCurveTo(cx + 36, headCY + 118, cx + 52, headCY + 108);
+      ctx.stroke();
+
+      // ── WHISKERS ──
+      ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+      ctx.lineWidth = 2.5;
+      [
+        [cx - 25, headCY + 78, cx - 175, headCY + 68],
+        [cx - 25, headCY + 88, cx - 175, headCY + 88],
+        [cx - 25, headCY + 98, cx - 175, headCY + 108],
+        [cx + 25, headCY + 78, cx + 175, headCY + 68],
+        [cx + 25, headCY + 88, cx + 175, headCY + 88],
+        [cx + 25, headCY + 98, cx + 175, headCY + 108],
+      ].forEach(([x1,y1,x2,y2]) => {
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      });
+
+      // ── VET LABEL (style 3 only) ──
+      if (t.label) {
+        ctx.font = 'bold 52px serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(t.label, cx + 85, bodyTop + 55);
+      }
+
+      // ── NAME BADGE (bottom) ──
+      const badgeY = S - 90;
+      ctx.beginPath();
+      ctx.roundRect(cx - 130, badgeY, 260, 52, 8);
+      ctx.fillStyle = 'rgba(255,255,255,0.15)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 22px "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Cat Chatbot', cx, badgeY + 26);
+
+      ctx.restore();
+    }
+
+    function shadeColor(hex, amount) {
+      const num = parseInt(hex.replace('#',''), 16);
+      const r = Math.min(255, Math.max(0, (num >> 16) + amount));
+      const g = Math.min(255, Math.max(0, ((num >> 8) & 0xff) + amount));
+      const b = Math.min(255, Math.max(0, (num & 0xff) + amount));
+      return `rgb(${r},${g},${b})`;
+    }
+
+    themes.forEach((t, i) => draw('c' + (i+1), t));
+
+    function dl(id, name) {
+      const a = document.createElement('a');
+      a.download = name;
+      a.href = document.getElementById(id).toDataURL('image/png');
+      a.click();
+    }
+  </script>
+</body>
+</html>

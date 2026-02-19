@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>Rich Menu Generator</title>
+  <style>
+    body { margin: 0; background: #1a1a2e; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; font-family: 'Segoe UI', sans-serif; }
+    h1 { color: #fff; margin-bottom: 16px; font-size: 20px; }
+    canvas { border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
+    button { margin-top: 20px; padding: 12px 32px; background: #06c755; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; font-weight: bold; }
+    button:hover { background: #05a847; }
+    p { color: #aaa; font-size: 13px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h1>🐱 Cat Chatbot Rich Menu</h1>
+  <canvas id="canvas" width="2500" height="1686"></canvas>
+  <button onclick="download()">⬇️ Download PNG</button>
+  <p>ขนาด: 2500 × 1686 px (Full size สำหรับ LINE Rich Menu)</p>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const W = 2500, H = 1686;
+
+    const cols = 3, rows = 2;
+    const cellW = W / cols;
+    const cellH = H / rows;
+
+    const cells = [
+      { emoji: '🐾', label: 'ลงทะเบียนแมว', sub: 'Register Cat', bg: '#FF6B6B', bg2: '#FF8E53' },
+      { emoji: '🐱', label: 'แมวของฉัน',    sub: 'My Cats',      bg: '#4ECDC4', bg2: '#44A08D' },
+      { emoji: '💉', label: 'นัดหมาย',       sub: 'Appointment',  bg: '#A18CD1', bg2: '#FBC2EB' },
+      { emoji: '📅', label: 'ดูนัด',          sub: 'View Schedule',bg: '#FFECD2', bg2: '#FCB69F' },
+      { emoji: '🏥', label: 'ถามหมอ',        sub: 'Ask AI Vet',   bg: '#84FAB0', bg2: '#8FD3F4' },
+      { emoji: '📋', label: 'เมนู',           sub: 'Main Menu',    bg: '#F6D365', bg2: '#FDA085' },
+    ];
+
+    function drawCell(index, x, y, w, h) {
+      const cell = cells[index];
+
+      // Background gradient
+      const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+      grad.addColorStop(0, cell.bg);
+      grad.addColorStop(1, cell.bg2);
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, y, w, h);
+
+      // Subtle inner shadow overlay
+      const overlay = ctx.createLinearGradient(x, y, x, y + h);
+      overlay.addColorStop(0, 'rgba(255,255,255,0.15)');
+      overlay.addColorStop(1, 'rgba(0,0,0,0.1)');
+      ctx.fillStyle = overlay;
+      ctx.fillRect(x, y, w, h);
+
+      // Circle background for emoji
+      const cx = x + w / 2;
+      const cy = y + h * 0.38;
+      const r = Math.min(w, h) * 0.22;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.fill();
+
+      // Emoji
+      ctx.font = `${Math.floor(r * 1.1)}px serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cell.emoji, cx, cy);
+
+      // Main label (Thai)
+      ctx.font = `bold ${Math.floor(h * 0.1)}px 'Segoe UI', Arial, sans-serif`;
+      ctx.fillStyle = 'rgba(0,0,0,0.75)';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(cell.label, cx, y + h * 0.72);
+
+      // Sub label (English)
+      ctx.font = `${Math.floor(h * 0.065)}px 'Segoe UI', Arial, sans-serif`;
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      ctx.fillText(cell.sub, cx, y + h * 0.84);
+    }
+
+    function drawGrid() {
+      // Draw cells
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          const index = row * cols + col;
+          drawCell(index, col * cellW, row * cellH, cellW, cellH);
+        }
+      }
+
+      // Draw grid lines
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+      ctx.lineWidth = 6;
+
+      // Vertical lines
+      for (let col = 1; col < cols; col++) {
+        ctx.beginPath();
+        ctx.moveTo(col * cellW, 0);
+        ctx.lineTo(col * cellW, H);
+        ctx.stroke();
+      }
+
+      // Horizontal line
+      ctx.beginPath();
+      ctx.moveTo(0, cellH);
+      ctx.lineTo(W, cellH);
+      ctx.stroke();
+    }
+
+    drawGrid();
+
+    function download() {
+      const link = document.createElement('a');
+      link.download = 'rich-menu-cat-chatbot.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+  </script>
+</body>
+</html>
